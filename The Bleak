@@ -1,0 +1,1112 @@
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- CONFIG
+local PASSWORD = "GHH"
+local LOGO_ID = "rbxassetid://112718122106454"
+
+local PURPLE = Color3.fromRGB(155, 65, 255)
+local DARK = Color3.fromRGB(12, 9, 19)
+local PANEL = Color3.fromRGB(25, 18, 36)
+local PANEL2 = Color3.fromRGB(35, 25, 49)
+local WHITE = Color3.fromRGB(245, 240, 255)
+local GREY = Color3.fromRGB(160, 148, 175)
+local RED = Color3.fromRGB(255, 75, 90)
+
+local EXCLUDED = {
+    Map = true,
+    Lobby = true,
+    PaleDebug = true,
+    Terrain = true,
+    Camera = true
+}
+
+-- CLEANUP
+local old = playerGui:FindFirstChild("VOID_HUB_GUI")
+if old then old:Destroy() end
+
+local running = true
+local farmEnabled = false
+local autoWinEnabled = false
+local playerESPEnabled = false
+local botESPEnabled = false
+local speedEnabled = false
+
+local speedValue = 16
+local highlights = {}
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "VOID_HUB_GUI"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 999
+gui.Parent = playerGui
+
+local scale = Instance.new("UIScale")
+scale.Parent = gui
+
+local function updateScale()
+    local camera = Workspace.CurrentCamera
+    if not camera then return end
+
+    local v = camera.ViewportSize
+    scale.Scale = math.clamp(math.min(v.X / 500, v.Y / 680), 0.55, 1)
+end
+
+updateScale()
+
+if Workspace.CurrentCamera then
+    Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+end
+
+local function corner(obj, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius or 10)
+    c.Parent = obj
+end
+
+local function stroke(obj, color, thickness)
+    local s = Instance.new("UIStroke")
+    s.Color = color or PURPLE
+    s.Thickness = thickness or 1
+    s.Parent = obj
+end
+
+local function create(class, props, parent)
+    local obj = Instance.new(class)
+    for k, v in pairs(props) do
+        obj[k] = v
+    end
+    obj.Parent = parent
+    return obj
+end
+
+local function label(parent, text, size, color, position, dimensions)
+    return create("TextLabel", {
+        BackgroundTransparency = 1,
+        Text = text,
+        TextColor3 = color or WHITE,
+        TextSize = size or 13,
+        Font = Enum.Font.Gotham,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Position = position or UDim2.new(),
+        Size = dimensions or UDim2.new(1, 0, 0, 25)
+    }, parent)
+end
+
+local function button(parent, text, position, dimensions, callback, color)
+    local b = create("TextButton", {
+        Text = text,
+        Font = Enum.Font.GothamBold,
+        TextSize = 12,
+        TextColor3 = WHITE,
+        BackgroundColor3 = color or PANEL2,
+        Position = position,
+        Size = dimensions,
+        AutoButtonColor = false
+    }, parent)
+
+    corner(b, 9)
+
+    if callback then
+        b.MouseButton1Click:Connect(callback)
+    end
+
+    return b
+end
+
+local function input(parent, placeholder, position, dimensions)
+    local box = create("TextBox", {
+        PlaceholderText = placeholder,
+        Text = "",
+        TextColor3 = WHITE,
+        PlaceholderColor3 = GREY,
+        BackgroundColor3 = PANEL2,
+        Position = position,
+        Size = dimensions,
+        Font = Enum.Font.Gotham,
+        TextSize = 13,
+        ClearTextOnFocus = false
+    }, parent)
+
+    corner(box, 8)
+    stroke(box, Color3.fromRGB(76, 48, 105), 1)
+
+    return box
+end
+
+-- MAIN WINDOW
+local main = create("Frame", {
+    Name = "MainWindow",
+    Size = UDim2.fromOffset(465, 625),
+    Position = UDim2.new(0.5, -232, 0.5, -312),
+    BackgroundColor3 = DARK,
+    Visible = false,
+    ClipsDescendants = true
+}, gui)
+
+corner(main, 17)
+stroke(main, PURPLE, 1.6)
+
+local header = create("Frame", {
+    Size = UDim2.new(1, 0, 0, 91),
+    BackgroundColor3 = Color3.fromRGB(15, 10, 24),
+    BorderSizePixel = 0
+}, main)
+
+local avatarBorder = create("Frame", {
+    Position = UDim2.fromOffset(15, 14),
+    Size = UDim2.fromOffset(60, 60),
+    BackgroundColor3 = PURPLE
+}, header)
+
+corner(avatarBorder, 100)
+
+local avatar = create("ImageLabel", {
+    Position = UDim2.fromOffset(3, 3),
+    Size = UDim2.new(1, -6, 1, -6),
+    BackgroundColor3 = PANEL,
+    Image = LOGO_ID,
+    ScaleType = Enum.ScaleType.Fit
+}, avatarBorder)
+
+corner(avatar, 100)
+
+local title = label(header, "VOID HUB", 20, PURPLE,
+    UDim2.fromOffset(85, 23), UDim2.fromOffset(190, 26))
+title.Font = Enum.Font.GothamBlack
+
+label(header, "Collectible Teleporter", 11, GREY,
+    UDim2.fromOffset(86, 49), UDim2.fromOffset(190, 20))
+
+local minimize = button(header, "−",
+    UDim2.new(1, -120, 0, 23), UDim2.fromOffset(30, 29))
+
+local resizeButton = button(header, "□",
+    UDim2.new(1, -82, 0, 23), UDim2.fromOffset(30, 29))
+
+local closeButton = button(header, "×",
+    UDim2.new(1, -44, 0, 23), UDim2.fromOffset(30, 29),
+    nil, Color3.fromRGB(105, 30, 48))
+
+local status = label(main, "STATUS: WAITING", 10, GREY,
+    UDim2.fromOffset(16, 98), UDim2.new(1, -32, 0, 27))
+
+status.TextXAlignment = Enum.TextXAlignment.Center
+status.BackgroundColor3 = PANEL
+status.BackgroundTransparency = 0
+corner(status, 7)
+
+local function setStatus(text, color)
+    if status and status.Parent then
+        status.Text = "STATUS: " .. text
+        status.TextColor3 = color or GREY
+    end
+end
+
+-- TABS AND CONTENT
+local tabHolder = create("Frame", {
+    Position = UDim2.fromOffset(13, 135),
+    Size = UDim2.new(1, -26, 0, 35),
+    BackgroundTransparency = 1
+}, main)
+
+local content = create("ScrollingFrame", {
+    Position = UDim2.fromOffset(13, 180),
+    Size = UDim2.new(1, -26, 1, -257),
+    BackgroundColor3 = Color3.fromRGB(16, 12, 23),
+    BorderSizePixel = 0,
+    ScrollBarThickness = 3,
+    ScrollBarImageColor3 = PURPLE,
+    CanvasSize = UDim2.new(),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y
+}, main)
+
+corner(content, 10)
+
+local padding = Instance.new("UIPadding")
+padding.PaddingLeft = UDim.new(0, 10)
+padding.PaddingRight = UDim.new(0, 10)
+padding.PaddingTop = UDim.new(0, 10)
+padding.PaddingBottom = UDim.new(0, 10)
+padding.Parent = content
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 8)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = content
+
+local currentTab = "COIN FARM"
+local tabButtons = {}
+
+local function clearContent()
+    for _, child in ipairs(content:GetChildren()) do
+        if child:IsA("GuiObject")
+            and child ~= layout
+            and child ~= padding then
+            child:Destroy()
+        end
+    end
+end
+
+local function section(text)
+    local l = label(content, text, 13, PURPLE,
+        nil, UDim2.new(1, 0, 0, 25))
+    l.Font = Enum.Font.GothamBold
+    return l
+end
+
+local function info(text)
+    local l = label(content, text, 11, GREY,
+        nil, UDim2.new(1, 0, 0, 32))
+    l.TextWrapped = true
+    return l
+end
+
+local function toggleRow(text, initial, callback)
+    local row = create("Frame", {
+        Size = UDim2.new(1, 0, 0, 43),
+        BackgroundColor3 = PANEL,
+        BorderSizePixel = 0
+    }, content)
+
+    corner(row, 8)
+
+    label(row, text, 12, WHITE,
+        UDim2.fromOffset(11, 0),
+        UDim2.new(1, -100, 1, 0))
+
+    local enabled = initial
+
+    local b = button(row, enabled and "ON" or "OFF",
+        UDim2.new(1, -70, 0.5, -13),
+        UDim2.fromOffset(59, 26),
+        nil, enabled and PURPLE or PANEL2)
+
+    b.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        b.Text = enabled and "ON" or "OFF"
+        b.BackgroundColor3 = enabled and PURPLE or PANEL2
+        callback(enabled)
+    end)
+
+    return b
+end
+
+-- CHARACTER HELPERS
+local function getCharacter()
+    return player.Character
+end
+
+local function getRoot()
+    local character = getCharacter()
+    return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+local function getHumanoid()
+    local character = getCharacter()
+    return character and character:FindFirstChildOfClass("Humanoid")
+end
+
+-- COIN FINDER
+local function getCoinPart(obj)
+    if obj:IsA("BasePart") then
+        return obj
+    end
+
+    if obj:IsA("Model") then
+        return obj.PrimaryPart
+            or obj:FindFirstChildWhichIsA("BasePart", true)
+    end
+
+    return nil
+end
+
+local function findNearestCoin()
+    local root = getRoot()
+    if not root then return nil end
+
+    local nearest = nil
+    local nearestDistance = math.huge
+
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if (obj:IsA("Model") or obj:IsA("BasePart"))
+            and string.lower(obj.Name) == "coin" then
+
+            local part = getCoinPart(obj)
+
+            if part and part:IsDescendantOf(Workspace) then
+                local distance = (root.Position - part.Position).Magnitude
+
+                if distance < nearestDistance then
+                    nearestDistance = distance
+                    nearest = part
+                end
+            end
+        end
+    end
+
+    return nearest
+end
+
+local function findCoin()
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if (obj:IsA("Model") or obj:IsA("BasePart"))
+            and string.lower(obj.Name) == "coin" then
+
+            local part = getCoinPart(obj)
+            if part then return part end
+        end
+    end
+
+    return nil
+end
+
+local function teleportTo(part)
+    if not part or not part.Parent then return false end
+
+    local character = getCharacter()
+    if not character then return false end
+
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then return false end
+
+    character:PivotTo(part.CFrame + Vector3.new(0, 2.5, 0))
+    return true
+end
+
+-- WIN POINT
+local function findHighestPoint()
+    local target =
+        Workspace:FindFirstChild("WinPoint", true)
+        or Workspace:FindFirstChild("Finish", true)
+
+    if target then
+        if target:IsA("BasePart") then
+            return target
+        elseif target:IsA("Model") then
+            return target.PrimaryPart
+                or target:FindFirstChildWhichIsA("BasePart", true)
+        end
+    end
+
+    return nil
+end
+
+-- COIN FARM
+local function stopFarm()
+    farmEnabled = false
+    setStatus("COIN FARM STOPPED", GREY)
+end
+
+local function startFarm()
+    if farmEnabled then return end
+
+    farmEnabled = true
+    setStatus("COIN FARM ACTIVE", PURPLE)
+
+    task.spawn(function()
+        while running and farmEnabled do
+            local coin = findNearestCoin()
+
+            if coin then
+                if teleportTo(coin) then
+                    setStatus("COIN FOUND", PURPLE)
+                end
+                task.wait(1)
+            else
+                setStatus("SEARCHING FOR COINS", GREY)
+                task.wait(0.5)
+            end
+        end
+    end)
+end
+
+-- AUTO WIN
+local function stopAutoWin()
+    autoWinEnabled = false
+    setStatus("AUTO WIN STOPPED", GREY)
+end
+
+local function startAutoWin()
+    if autoWinEnabled then return end
+
+    autoWinEnabled = true
+    setStatus("AUTO WIN ACTIVE", PURPLE)
+
+    task.spawn(function()
+        local previousCoin = nil
+
+        while running and autoWinEnabled do
+            local coin = findCoin()
+
+            if coin and coin ~= previousCoin then
+                previousCoin = coin
+
+                local target = findHighestPoint()
+
+                if target then
+                    teleportTo(target)
+                    setStatus("AUTO WIN: TELEPORTED", PURPLE)
+                else
+                    setStatus("CREATE WINPOINT", RED)
+                end
+            end
+
+            if not coin then
+                previousCoin = nil
+            end
+
+            task.wait(0.3)
+        end
+    end)
+end
+
+-- ESP HELPERS
+local function isExcluded(instance)
+    local current = instance
+
+    while current and current ~= Workspace do
+        if EXCLUDED[current.Name] then
+            return true
+        end
+        current = current.Parent
+    end
+
+    return false
+end
+
+local function removeHighlight(target)
+    local h = highlights[target]
+    if h then
+        h:Destroy()
+        highlights[target] = nil
+    end
+end
+
+local function makeHighlight(target, color)
+    if not target or not target.Parent then return end
+
+    if highlights[target] then
+        highlights[target].Adornee = target
+        return
+    end
+
+    local h = Instance.new("Highlight")
+    h.Name = "VOID_ESP"
+    h.FillColor = color
+    h.OutlineColor = Color3.fromRGB(220, 180, 255)
+    h.FillTransparency = 0.75
+    h.OutlineTransparency = 0
+    h.Adornee = target
+    h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    h.Parent = target
+
+    highlights[target] = h
+end
+
+local function clearAllESP()
+    for target, h in pairs(highlights) do
+        if h then h:Destroy() end
+        highlights[target] = nil
+    end
+end
+
+-- PLAYER ESP
+local function refreshPlayerESP()
+    if not playerESPEnabled then
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= player and plr.Character then
+                removeHighlight(plr.Character)
+            end
+        end
+        return
+    end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= player and plr.Character then
+            makeHighlight(plr.Character, PURPLE)
+        end
+    end
+end
+
+-- BOT ESP
+local function refreshBotESP()
+    if not botESPEnabled then
+        for target in pairs(highlights) do
+            if target:IsA("Model") and target:FindFirstChildOfClass("Humanoid") then
+                if not Players:GetPlayerFromCharacter(target) then
+                    removeHighlight(target)
+                end
+            end
+        end
+        return
+    end
+
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("Model")
+            and obj ~= player.Character
+            and not isExcluded(obj)
+            and not Players:GetPlayerFromCharacter(obj) then
+
+            local humanoid = obj:FindFirstChildOfClass("Humanoid")
+            local root = obj:FindFirstChild("HumanoidRootPart")
+                or obj:FindFirstChildWhichIsA("BasePart")
+
+            if humanoid and root then
+                makeHighlight(obj, Color3.fromRGB(255, 170, 70))
+            end
+        end
+    end
+end
+
+local function refreshESP()
+    refreshPlayerESP()
+    refreshBotESP()
+end
+
+Players.PlayerAdded:Connect(function(plr)
+    plr.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        if running and playerESPEnabled then
+            refreshPlayerESP()
+        end
+    end)
+end)
+
+Players.PlayerRemoving:Connect(function(plr)
+    if plr.Character then
+        removeHighlight(plr.Character)
+    end
+end)
+
+-- Keep ESP updated for newly spawned NPCs and players
+task.spawn(function()
+    while running do
+        refreshESP()
+
+        for target, h in pairs(highlights) do
+            if not target or not target.Parent then
+                if h then h:Destroy() end
+                highlights[target] = nil
+            end
+        end
+
+        task.wait(1)
+    end
+end)
+
+-- WALK SPEED
+local function applySpeed(value)
+    value = tonumber(value)
+
+    if not value then
+        setStatus("ENTER A NUMBER", RED)
+        return false
+    end
+
+    speedValue = math.clamp(value, 8, 50)
+    speedEnabled = true
+
+    local humanoid = getHumanoid()
+
+    if humanoid then
+        humanoid.WalkSpeed = speedValue
+        setStatus("SPEED: " .. speedValue, PURPLE)
+        return true
+    end
+
+    setStatus("CHARACTER NOT READY", RED)
+    return false
+end
+
+-- Reapply speed if the game resets the local Humanoid value
+task.spawn(function()
+    while running do
+        if speedEnabled then
+            local humanoid = getHumanoid()
+            if humanoid and humanoid.WalkSpeed ~= speedValue then
+                humanoid.WalkSpeed = speedValue
+            end
+        end
+
+        task.wait(0.25)
+    end
+end)
+
+-- SHOW TAB
+local function showTab(name)
+    clearContent()
+
+    if name == "COIN FARM" then
+        section("COIN FARM")
+        info("Finds Coin objects throughout Workspace.")
+
+        toggleRow("AUTO FARM", false, function(value)
+            if value then
+                startFarm()
+            else
+                stopFarm()
+            end
+        end)
+
+        button(content, "TELEPORT TO COIN",
+            UDim2.new(), UDim2.new(1, 0, 0, 38),
+            function()
+                local coin = findNearestCoin()
+
+                if coin then
+                    teleportTo(coin)
+                    setStatus("TELEPORTED TO COIN", PURPLE)
+                else
+                    setStatus("COIN NOT FOUND", RED)
+                end
+            end, PURPLE)
+
+        button(content, "STOP FARM",
+            UDim2.new(), UDim2.new(1, 0, 0, 36),
+            stopFarm)
+
+        section("COLLECTION")
+        info("The server must confirm coin collection and award currency.")
+
+    elseif name == "AUTO WIN" then
+        section("AUTO WIN")
+        info("Looks for a new Coin and moves to the finish point.")
+
+        toggleRow("AUTO WIN", false, function(value)
+            if value then
+                startAutoWin()
+            else
+                stopAutoWin()
+            end
+        end)
+
+        button(content, "TELEPORT TO WINPOINT",
+            UDim2.new(), UDim2.new(1, 0, 0, 38),
+            function()
+                local target = findHighestPoint()
+
+                if target then
+                    teleportTo(target)
+                    setStatus("WINPOINT FOUND", PURPLE)
+                else
+                    setStatus("CREATE WINPOINT", RED)
+                end
+            end, PURPLE)
+
+        info("Create a Part named WinPoint in Workspace.")
+
+    elseif name == "ASSISTANT TOOLS" then
+        section("ASSISTANT TOOLS")
+
+        toggleRow("PLAYER ESP", false, function(value)
+            playerESPEnabled = value
+            refreshPlayerESP()
+
+            setStatus(value and "PLAYER ESP ENABLED" or "PLAYER ESP DISABLED",
+                value and PURPLE or GREY)
+        end)
+
+        toggleRow("BOT ESP", false, function(value)
+            botESPEnabled = value
+            refreshBotESP()
+
+            setStatus(value and "BOT ESP ENABLED" or "BOT ESP DISABLED",
+                value and PURPLE or GREY)
+        end)
+
+        section("WALK SPEED")
+
+        local speedInput = input(content, "Enter speed (8 - 50)",
+            UDim2.new(), UDim2.new(1, 0, 0, 38))
+
+        speedInput.Text = tostring(speedValue)
+
+        button(content, "APPLY SPEED",
+            UDim2.new(), UDim2.new(1, 0, 0, 38),
+            function()
+                if applySpeed(speedInput.Text) then
+                    speedInput.Text = tostring(speedValue)
+                end
+            end, PURPLE)
+
+        button(content, "RESET SPEED",
+            UDim2.new(), UDim2.new(1, 0, 0, 36),
+            function()
+                speedInput.Text = "16"
+                applySpeed(16)
+            end)
+
+        info("Bot ESP detects Workspace Models with a Humanoid.")
+    end
+end
+
+-- TAB BUTTONS
+local function createTab(name, x, width)
+    local b = button(tabHolder, name,
+        UDim2.fromOffset(x, 0),
+        UDim2.fromOffset(width, 32),
+        function()
+            currentTab = name
+
+            for tabName, tabButton in pairs(tabButtons) do
+                tabButton.BackgroundColor3 =
+                    tabName == name and PURPLE or PANEL2
+            end
+
+            showTab(name)
+        end)
+
+    tabButtons[name] = b
+end
+
+createTab("COIN FARM", 0, 140)
+createTab("AUTO WIN", 146, 140)
+createTab("ASSISTANT TOOLS", 292, 134)
+
+-- START / STOP
+local bottom = create("Frame", {
+    Position = UDim2.new(0, 13, 1, -66),
+    Size = UDim2.new(1, -26, 0, 48),
+    BackgroundTransparency = 1
+}, main)
+
+button(bottom, "START",
+    UDim2.new(0, 0, 0, 0),
+    UDim2.new(0.5, -5, 1, 0),
+    function()
+        if currentTab == "COIN FARM" then
+            startFarm()
+        elseif currentTab == "AUTO WIN" then
+            startAutoWin()
+        elseif currentTab == "ASSISTANT TOOLS" then
+            playerESPEnabled = true
+            botESPEnabled = true
+            refreshESP()
+            setStatus("ESP ENABLED", PURPLE)
+        end
+    end, PURPLE)
+
+button(bottom, "STOP",
+    UDim2.new(0.5, 5, 0, 0),
+    UDim2.new(0.5, -5, 1, 0),
+    function()
+        stopFarm()
+        stopAutoWin()
+
+        playerESPEnabled = false
+        botESPEnabled = false
+        speedEnabled = false
+
+        clearAllESP()
+        setStatus("ALL STOPPED", GREY)
+    end, Color3.fromRGB(120, 35, 65))
+
+-- WINDOW DRAG
+local dragging = false
+local dragStart
+local startPosition
+
+header.InputBegan:Connect(function(inputObject)
+    if inputObject.UserInputType ~= Enum.UserInputType.MouseButton1
+        and inputObject.UserInputType ~= Enum.UserInputType.Touch then
+        return
+    end
+
+    local rightSide = header.AbsolutePosition.X + header.AbsoluteSize.X - 135
+    if inputObject.Position.X > rightSide then return end
+
+    dragging = true
+    dragStart = inputObject.Position
+    startPosition = main.Position
+end)
+
+UIS.InputChanged:Connect(function(inputObject)
+    if not dragging then return end
+
+    if inputObject.UserInputType == Enum.UserInputType.MouseMovement
+        or inputObject.UserInputType == Enum.UserInputType.Touch then
+
+        local delta = inputObject.Position - dragStart
+        local camera = Workspace.CurrentCamera
+        if not camera then return end
+
+        local viewport = camera.ViewportSize
+        local x = startPosition.X.Offset + delta.X
+        local y = startPosition.Y.Offset + delta.Y
+
+        main.Position = UDim2.fromOffset(
+            math.clamp(x, 0, math.max(0, viewport.X - main.AbsoluteSize.X)),
+            math.clamp(y, 0, math.max(0, viewport.Y - main.AbsoluteSize.Y))
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(inputObject)
+    if inputObject.UserInputType == Enum.UserInputType.MouseButton1
+        or inputObject.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+-- RESIZE
+local resizeHandle = create("TextButton", {
+    Text = "◢",
+    TextColor3 = PURPLE,
+    TextSize = 17,
+    BackgroundColor3 = PANEL2,
+    Size = UDim2.fromOffset(24, 24),
+    Position = UDim2.new(1, -27, 1, -27),
+    AutoButtonColor = false
+}, main)
+
+corner(resizeHandle, 5)
+
+local resizing = false
+local resizeStart
+local originalSize
+
+resizeHandle.InputBegan:Connect(function(inputObject)
+    if inputObject.UserInputType == Enum.UserInputType.MouseButton1
+        or inputObject.UserInputType == Enum.UserInputType.Touch then
+        resizing = true
+        resizeStart = inputObject.Position
+        originalSize = main.Size
+    end
+end)
+
+UIS.InputChanged:Connect(function(inputObject)
+    if not resizing then return end
+
+    if inputObject.UserInputType == Enum.UserInputType.MouseMovement
+        or inputObject.UserInputType == Enum.UserInputType.Touch then
+
+        local delta = inputObject.Position - resizeStart
+
+        local width = math.clamp(originalSize.X.Offset + delta.X, 340, 650)
+        local height = math.clamp(originalSize.Y.Offset + delta.Y, 430, 800)
+
+        main.Size = UDim2.fromOffset(width, height)
+    end
+end)
+
+UIS.InputEnded:Connect(function(inputObject)
+    if inputObject.UserInputType == Enum.UserInputType.MouseButton1
+        or inputObject.UserInputType == Enum.UserInputType.Touch then
+        resizing = false
+    end
+end)
+
+resizeButton.MouseButton1Click:Connect(function()
+    main.Size = UDim2.fromOffset(465, 625)
+end)
+
+-- FLOATING BUTTON
+local floating = create("ImageButton", {
+    Name = "VOID_FLOATING",
+    Size = UDim2.fromOffset(65, 65),
+    Position = UDim2.fromOffset(20, 200),
+    AnchorPoint = Vector2.new(0, 0),
+    BackgroundColor3 = DARK,
+    Image = LOGO_ID,
+    ScaleType = Enum.ScaleType.Fit,
+    Visible = false,
+    AutoButtonColor = false
+}, gui)
+
+corner(floating, 100)
+stroke(floating, PURPLE, 2)
+
+local floatDragging = false
+local floatMoved = false
+local floatStart
+local floatStartPosition
+local activeFloatInput
+
+local function clampFloatingPosition(x, y)
+    local camera = Workspace.CurrentCamera
+    if not camera then return end
+
+    local viewport = camera.ViewportSize
+    local width = floating.AbsoluteSize.X
+    local height = floating.AbsoluteSize.Y
+
+    x = math.clamp(x, 0, math.max(0, viewport.X - width))
+    y = math.clamp(y, 0, math.max(0, viewport.Y - height))
+
+    -- UIScale converts screen pixels to GUI offset units.
+    local factor = math.max(scale.Scale, 0.01)
+    floating.Position = UDim2.fromOffset(x / factor, y / factor)
+end
+
+floating.InputBegan:Connect(function(inputObject)
+    if inputObject.UserInputType ~= Enum.UserInputType.MouseButton1
+        and inputObject.UserInputType ~= Enum.UserInputType.Touch then
+        return
+    end
+
+    floatDragging = true
+    floatMoved = false
+    activeFloatInput = inputObject
+    floatStart = inputObject.Position
+
+    local absolute = floating.AbsolutePosition
+    floatStartPosition = Vector2.new(absolute.X, absolute.Y)
+end)
+
+UIS.InputChanged:Connect(function(inputObject)
+    if not floatDragging then return end
+
+    local isMouse = inputObject.UserInputType == Enum.UserInputType.MouseMovement
+    local isTouch = inputObject.UserInputType == Enum.UserInputType.Touch
+
+    if not isMouse and not isTouch then return end
+
+    local delta = inputObject.Position - floatStart
+
+    if delta.Magnitude > 6 then
+        floatMoved = true
+    end
+
+    clampFloatingPosition(
+        floatStartPosition.X + delta.X,
+        floatStartPosition.Y + delta.Y
+    )
+end)
+
+UIS.InputEnded:Connect(function(inputObject)
+    if not floatDragging then return end
+
+    local isMouse = inputObject.UserInputType == Enum.UserInputType.MouseButton1
+    local isTouch = inputObject.UserInputType == Enum.UserInputType.Touch
+
+    if isMouse or isTouch then
+        floatDragging = false
+        activeFloatInput = nil
+
+        if not floatMoved then
+            main.Visible = true
+            floating.Visible = false
+        end
+    end
+end)
+
+-- MINIMIZE / CLOSE
+minimize.MouseButton1Click:Connect(function()
+    main.Visible = false
+    floating.Visible = true
+
+    -- Keep the floating button inside the current screen.
+    local p = floating.AbsolutePosition
+    clampFloatingPosition(p.X, p.Y)
+end)
+
+local function shutdown()
+    running = false
+    farmEnabled = false
+    autoWinEnabled = false
+    playerESPEnabled = false
+    botESPEnabled = false
+    speedEnabled = false
+
+    clearAllESP()
+    gui:Destroy()
+end
+
+closeButton.MouseButton1Click:Connect(shutdown)
+
+-- KEY SYSTEM
+local keyWindow = create("Frame", {
+    Name = "KeySystem",
+    Size = UDim2.fromOffset(340, 250),
+    Position = UDim2.new(0.5, -170, 0.5, -125),
+    BackgroundColor3 = DARK,
+    Visible = true
+}, gui)
+
+corner(keyWindow, 16)
+stroke(keyWindow, PURPLE, 1.7)
+
+local keyAvatarBorder = create("Frame", {
+    Position = UDim2.fromOffset(22, 28),
+    Size = UDim2.fromOffset(58, 58),
+    BackgroundColor3 = PURPLE
+}, keyWindow)
+
+corner(keyAvatarBorder, 100)
+
+local keyAvatar = create("ImageLabel", {
+    Position = UDim2.fromOffset(3, 3),
+    Size = UDim2.new(1, -6, 1, -6),
+    Image = LOGO_ID,
+    ScaleType = Enum.ScaleType.Fit,
+    BackgroundColor3 = PANEL
+}, keyAvatarBorder)
+
+corner(keyAvatar, 100)
+
+local keyTitle = label(keyWindow, "VOID HUB", 19, PURPLE,
+    UDim2.fromOffset(92, 32), UDim2.fromOffset(200, 25))
+keyTitle.Font = Enum.Font.GothamBlack
+
+label(keyWindow, "KEY SYSTEM", 11, PURPLE,
+    UDim2.fromOffset(93, 57), UDim2.fromOffset(160, 20))
+
+local keyInput = input(keyWindow, "Enter your key...",
+    UDim2.fromOffset(22, 112),
+    UDim2.new(1, -44, 0, 39))
+
+local errorLabel = label(keyWindow, "", 10, RED,
+    UDim2.fromOffset(23, 151),
+    UDim2.new(1, -46, 0, 19))
+
+errorLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+button(keyWindow, "CONFIRM",
+    UDim2.fromOffset(22, 178),
+    UDim2.new(1, -44, 0, 39),
+    function()
+        if keyInput.Text == PASSWORD then
+            keyWindow.Visible = false
+            main.Visible = true
+            setStatus("WAITING", GREY)
+        else
+            errorLabel.Text = "WRONG PASSWORD"
+            keyInput.Text = ""
+        end
+    end, PURPLE)
+
+button(keyWindow, "×",
+    UDim2.new(1, -33, 0, 8),
+    UDim2.fromOffset(25, 25),
+    shutdown, Color3.fromRGB(100, 30, 48))
+
+-- INITIALIZE
+for name, b in pairs(tabButtons) do
+    b.BackgroundColor3 = name == currentTab and PURPLE or PANEL2
+end
+
+showTab(currentTab)
+
+player.CharacterAdded:Connect(function(character)
+    task.wait(0.5)
+    if not running then return end
+
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if humanoid and speedEnabled then
+        humanoid.WalkSpeed = speedValue
+    end
+
+    if playerESPEnabled or botESPEnabled then
+        refreshESP()
+    end
+end)
+
+print("[VOID HUB] Loaded.")
